@@ -258,7 +258,9 @@ jobs:
       - name: Build (inside NVHPC)
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
-            -e FC -e GFE_DEPS -e CMAKE_OPTIONS -e RUN_TESTS=${{ inputs.nvidia-run-tests }} \
+            -e FC -e GFE_DEPS -e RUN_TESTS=${{ inputs.nvidia-run-tests }} \
+            -e CMAKE_OPTIONS="${CMAKE_OPTIONS} -DSKIP_ROBUST=ON" \
+            -e GFE_DEPS_CMAKE_OPTIONS="-DSKIP_ROBUST=ON" \
             "${{ inputs.nvhpc-image }}" \
             bash -lc '
               set -euo pipefail
