@@ -40,8 +40,10 @@ on:
           [{"os":"ubuntu-24.04","compiler":"gfortran-14"},
            {"os":"macos-15","compiler":"gfortran-14"},
            {"os":"macos-15","compiler":"gfortran-15"},
+           {"os":"macos-15","compiler":"gfortran-16"},
            {"os":"macos-26","compiler":"gfortran-14"},
-           {"os":"macos-26","compiler":"gfortran-15"}]
+           {"os":"macos-26","compiler":"gfortran-15"},
+           {"os":"macos-26","compiler":"gfortran-16"}]
       intel:
         type: boolean
         default: true
@@ -107,6 +109,11 @@ jobs:
           repository: Goddard-Fortran-Ecosystem/ci-workflows
           ref: ${{ inputs.ci-ref }}
           path: .ci-workflows
+
+      # Runner images may lag the newest GCC; install it if missing
+      - name: Install compiler
+        if: runner.os == 'macOS'
+        run: command -v ${FC} || brew install gcc@${FC#gfortran-}
 
       - name: Cache MPI
         if: inputs.mpi
