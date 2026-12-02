@@ -38,6 +38,7 @@ on:
         type: string
         default: >-
           [{"os":"ubuntu-24.04","compiler":"gfortran-14"},
+           {"os":"ubuntu-24.04","compiler":"gfortran-16"},
            {"os":"macos-15","compiler":"gfortran-14"},
            {"os":"macos-15","compiler":"gfortran-15"},
            {"os":"macos-15","compiler":"gfortran-16"},
@@ -111,9 +112,19 @@ jobs:
           path: .ci-workflows
 
       # Runner images may lag the newest GCC; install it if missing
+      - name: Check compiler
+        id: check-fc
+        run: command -v ${FC} || echo "version=${FC#gfortran-}" >> $GITHUB_OUTPUT
+
       - name: Install compiler
-        if: runner.os == 'macOS'
-        run: command -v ${FC} || brew install gcc@${FC#gfortran-}
+        if: steps.check-fc.outputs.version
+        uses: fortran-lang/setup-fortran@v1
+        with:
+          compiler: gcc
+          version: ${{ steps.check-fc.outputs.version }}
+
+      - name: Show compiler
+        run: ${FC} --version
 
       - name: Cache MPI
         if: inputs.mpi

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- gfortran-16 on macos-15 and macos-26 in the default GNU matrix (installed via Homebrew if the runner lacks it).
+- gfortran-16 on ubuntu-24.04, macos-15 and macos-26 in the default GNU matrix (installed via fortran-lang/setup-fortran if the runner lacks it).
 - `gnu-version` input (windows.yml), default 15: MinGW gfortran 16.1 fails yaFyaml `test_at_sequence_fail_out_of_bounds`.
 - `two-pass` input (build-test.yml, windows.yml): configure+install twice for the GFE superbuild.
 - changelog.yml accepts both `Skip Changelog` and `skip changelog` labels.
