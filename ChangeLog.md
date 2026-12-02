@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `gnu-version` input (windows.yml), default 15: MinGW gfortran 16.1 fails yaFyaml `test_at_sequence_fail_out_of_bounds`.
 - `two-pass` input (build-test.yml, windows.yml): configure+install twice for the GFE superbuild.
 - changelog.yml accepts both `Skip Changelog` and `skip changelog` labels.
 - Reusable workflow `build-test.yml`: Linux/macOS build and test with GNU, Intel ifx, NVHPC and LLVM Flang 23

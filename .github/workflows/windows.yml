@@ -28,6 +28,10 @@ on:
       gnu:
         type: boolean
         default: true
+      gnu-version:
+        description: "MinGW gfortran version for fortran-lang/setup-fortran (16.1 fails a yaFyaml test)"
+        type: string
+        default: "15"
       intel:
         type: boolean
         default: true
@@ -76,6 +80,7 @@ jobs:
         uses: fortran-lang/setup-fortran@v1
         with:
           compiler: gcc
+          version: ${{ inputs.gnu-version }}
 
       - name: Versions
         run: |
