@@ -22,6 +22,10 @@ on:
       run-tests:
         type: boolean
         default: true
+      two-pass:
+        description: 'Configure and install twice, with the install dir on CMAKE_PREFIX_PATH (GFE superbuild)'
+        type: boolean
+        default: false
       mpi:
         description: 'Provide MPI (OpenMPI for GNU, Intel MPI for Intel)'
         type: boolean
@@ -71,6 +75,7 @@ env:
   GFE_DEPS: ${{ inputs.gfe-deps }}
   CMAKE_OPTIONS: ${{ inputs.cmake-options }}
   RUN_TESTS: ${{ inputs.run-tests }}
+  TWO_PASS: ${{ inputs.two-pass }}
   LANGUAGE: en_US.UTF-8
   LC_ALL: en_US.UTF-8
   LANG: en_US.UTF-8
@@ -258,7 +263,7 @@ jobs:
       - name: Build (inside NVHPC)
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
-            -e FC -e GFE_DEPS -e RUN_TESTS=${{ inputs.nvidia-run-tests }} \
+            -e FC -e GFE_DEPS -e TWO_PASS -e RUN_TESTS=${{ inputs.nvidia-run-tests }} \
             -e CMAKE_OPTIONS="${CMAKE_OPTIONS} -DSKIP_ROBUST=ON" \
             -e GFE_DEPS_CMAKE_OPTIONS="-DSKIP_ROBUST=ON" \
             "${{ inputs.nvhpc-image }}" \

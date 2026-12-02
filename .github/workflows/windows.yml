@@ -21,6 +21,10 @@ on:
       run-tests:
         type: boolean
         default: true
+      two-pass:
+        description: 'Configure and install twice, with the install dir on CMAKE_PREFIX_PATH (GFE superbuild)'
+        type: boolean
+        default: false
       gnu:
         type: boolean
         default: true
@@ -35,6 +39,7 @@ on:
 env:
   GFE_DEPS: ${{ inputs.gfe-deps }}
   RUN_TESTS: ${{ inputs.run-tests }}
+  TWO_PASS: ${{ inputs.two-pass }}
   GFE_DEPS_CMAKE_OPTIONS: "-GNinja -DSKIP_MPI=YES -DSKIP_OPENMP=ON -DSKIP_ROBUST=YES"
 
 jobs:

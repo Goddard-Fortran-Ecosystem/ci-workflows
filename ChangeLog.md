@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `two-pass` input (build-test.yml, windows.yml): configure+install twice for the GFE superbuild.
+- changelog.yml accepts both `Skip Changelog` and `skip changelog` labels.
 - Reusable workflow `build-test.yml`: Linux/macOS build and test with GNU, Intel ifx, NVHPC and LLVM Flang 23
 - Reusable workflow `windows.yml`: Windows build and test with MinGW gfortran and ifx
 - Reusable workflow `changelog.yml`: changelog enforcer
