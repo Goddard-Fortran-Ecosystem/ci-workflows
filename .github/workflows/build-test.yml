@@ -62,10 +62,10 @@ on:
         default: true
       flang-image:
         type: string
-        default: 'gmao/llvm-flang-openmpi:latest'
+        default: 'gmao/llvm-flang-openmpi:23'
       flang-compiler:
         type: string
-        default: 'flang-22'
+        default: 'flang-23'
 
 env:
   GFE_DEPS: ${{ inputs.gfe-deps }}

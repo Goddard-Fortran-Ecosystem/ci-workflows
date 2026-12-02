@@ -1,0 +1,24 @@
+name: Enforce Changelog
+
+on:
+  workflow_call:
+    inputs:
+      changelog-path:
+        type: string
+        default: ChangeLog.md
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: dangoslen/changelog-enforcer@v3
+        with:
+          changeLogPath: ${{ inputs.changelog-path }}
+          skipLabels: 'Skip Changelog'
+          missingUpdateErrorMessage: >
+            No update to ${{ inputs.changelog-path }} found! Please add a changelog
+            entry to it describing your change. Please note that the
+            keepachangelog (https://keepachangelog.com) format is
+            used. If your change is very trivial or not applicable for a
+            changelog entry, add a 'Skip Changelog' label to the pull
+            request to skip the changelog enforcer.

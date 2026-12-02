@@ -1,0 +1,149 @@
+name: Windows Build and Test
+
+on:
+  workflow_call:
+    inputs:
+      ci-ref:
+        description: "Ref of ci-workflows to take scripts from"
+        type: string
+        default: main
+      gfe-deps:
+        description: "Space-separated GFE repos to build first (name or name@ref)"
+        type: string
+        default: ""
+      cmake-options:
+        description: "Extra CMake options for the package itself"
+        type: string
+        default: ""
+      submodules:
+        type: boolean
+        default: false
+      run-tests:
+        type: boolean
+        default: true
+      gnu:
+        type: boolean
+        default: true
+      intel:
+        type: boolean
+        default: true
+      intel-version:
+        description: "ifx version for fortran-lang/setup-fortran"
+        type: string
+        default: "2025.3.2"
+
+env:
+  GFE_DEPS: ${{ inputs.gfe-deps }}
+  RUN_TESTS: ${{ inputs.run-tests }}
+  GFE_DEPS_CMAKE_OPTIONS: "-GNinja -DSKIP_MPI=YES -DSKIP_OPENMP=ON -DSKIP_ROBUST=YES"
+
+jobs:
+  Windows-GNU:
+    if: inputs.gnu
+    name: Windows / gfortran
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      FC: gfortran
+      CMAKE_OPTIONS: "-GNinja -DCMAKE_C_COMPILER=gcc -DCMAKE_Fortran_FLAGS=-D_WIN32 ${{ inputs.cmake-options }}"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: ${{ inputs.submodules }}
+
+      - uses: actions/checkout@v7
+        with:
+          repository: Goddard-Fortran-Ecosystem/ci-workflows
+          ref: ${{ inputs.ci-ref }}
+          path: .ci-workflows
+
+      - name: Set all directories as git safe
+        run: git config --global --add safe.directory '*'
+
+      - name: Install m4
+        run: choco install gnuwin32-m4 -y
+
+      - name: Set up Fortran (MinGW gfortran)
+        uses: fortran-lang/setup-fortran@v1
+        with:
+          compiler: gcc
+
+      - name: Versions
+        run: |
+          gfortran --version
+          gcc --version
+          ninja --version
+          cmake --version
+
+      - name: Build and test
+        run: |
+          export GFE_DEPS_CMAKE_OPTIONS="${GFE_DEPS_CMAKE_OPTIONS} -DCMAKE_C_COMPILER=gcc -DCMAKE_Fortran_FLAGS=-D_WIN32"
+          bash .ci-workflows/scripts/ci-build.sh
+
+      - name: Archive log files on failure
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: logfiles-Windows-GNU
+          path: build/**/*.log
+
+  Windows-Intel:
+    if: inputs.intel
+    name: Windows / ifx
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      FC: ifx
+      CMAKE_OPTIONS: "-GNinja -DCMAKE_C_COMPILER=cl ${{ inputs.cmake-options }}"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: ${{ inputs.submodules }}
+
+      - uses: actions/checkout@v7
+        with:
+          repository: Goddard-Fortran-Ecosystem/ci-workflows
+          ref: ${{ inputs.ci-ref }}
+          path: .ci-workflows
+
+      - name: Set all directories as git safe
+        run: git config --global --add safe.directory '*'
+
+      - name: Install m4
+        run: choco install gnuwin32-m4 -y
+
+      - name: Set up Intel Fortran (ifx)
+        uses: fortran-lang/setup-fortran@v1
+        with:
+          compiler: intel
+          version: ${{ inputs.intel-version }}
+
+      - name: Set up MSVC toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Versions
+        run: |
+          ifx --version
+          cl
+          ninja --version
+          cmake --version
+
+      - name: Build and test
+        run: |
+          export GFE_DEPS_CMAKE_OPTIONS="${GFE_DEPS_CMAKE_OPTIONS} -DCMAKE_C_COMPILER=cl"
+          bash .ci-workflows/scripts/ci-build.sh
+
+      - name: Archive log files on failure
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: logfiles-Windows-Intel
+          path: build/**/*.log
