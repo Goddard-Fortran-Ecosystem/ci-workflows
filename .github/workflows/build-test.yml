@@ -1,0 +1,321 @@
+name: GFE Build and Test
+
+on:
+  workflow_call:
+    inputs:
+      ci-ref:
+        description: 'Ref of ci-workflows to take scripts from (keep equal to the @ref in uses:)'
+        type: string
+        default: 'main'
+      gfe-deps:
+        description: 'Space-separated GFE repos to prebuild, in order (name or name@ref)'
+        type: string
+        default: ''
+      cmake-options:
+        description: 'Extra CMake options for the package under test'
+        type: string
+        default: ''
+      submodules:
+        description: 'Checkout submodules'
+        type: boolean
+        default: false
+      run-tests:
+        type: boolean
+        default: true
+      mpi:
+        description: 'Provide MPI (OpenMPI for GNU, Intel MPI for Intel)'
+        type: boolean
+        default: false
+      openmpi-version:
+        type: string
+        default: '5.0.10'
+      gnu-matrix:
+        description: 'JSON list of {os, compiler} for the GNU job'
+        type: string
+        default: >-
+          [{"os":"ubuntu-24.04","compiler":"gfortran-14"},
+           {"os":"macos-15","compiler":"gfortran-14"},
+           {"os":"macos-15","compiler":"gfortran-15"},
+           {"os":"macos-26","compiler":"gfortran-14"},
+           {"os":"macos-26","compiler":"gfortran-15"}]
+      intel:
+        type: boolean
+        default: true
+      intel-oneapi-version:
+        description: 'oneAPI package version suffix; empty = latest. 2026.x has known issues.'
+        type: string
+        default: '2025.3'
+      intel-mpi-version:
+        type: string
+        default: '2021.17'
+      nvidia:
+        type: boolean
+        default: false
+      nvidia-run-tests:
+        type: boolean
+        default: false
+      nvhpc-image:
+        type: string
+        default: 'nvcr.io/nvidia/nvhpc:26.3-devel-cuda13.1-ubuntu24.04'
+      flang:
+        type: boolean
+        default: true
+      flang-image:
+        type: string
+        default: 'gmao/llvm-flang-openmpi:latest'
+      flang-compiler:
+        type: string
+        default: 'flang-22'
+
+env:
+  GFE_DEPS: ${{ inputs.gfe-deps }}
+  CMAKE_OPTIONS: ${{ inputs.cmake-options }}
+  RUN_TESTS: ${{ inputs.run-tests }}
+  LANGUAGE: en_US.UTF-8
+  LC_ALL: en_US.UTF-8
+  LANG: en_US.UTF-8
+  LC_TYPE: en_US.UTF-8
+  OMPI_ALLOW_RUN_AS_ROOT: 1
+  OMPI_ALLOW_RUN_AS_ROOT_CONFIRM: 1
+  OMPI_MCA_btl_vader_single_copy_mechanism: none
+
+jobs:
+  GNU:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.gnu-matrix) }}
+    env:
+      FC: ${{ matrix.compiler }}
+    name: ${{ matrix.os }} / ${{ matrix.compiler }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: ${{ inputs.submodules }}
+
+      - name: Checkout ci-workflows
+        uses: actions/checkout@v7
+        with:
+          repository: Goddard-Fortran-Ecosystem/ci-workflows
+          ref: ${{ inputs.ci-ref }}
+          path: .ci-workflows
+
+      - name: Cache MPI
+        if: inputs.mpi
+        id: cache-mpi
+        uses: actions/cache@v6
+        with:
+          path: ~/local/openmpi
+          key: mpi-${{ matrix.os }}-${{ matrix.compiler }}-openmpi-${{ inputs.openmpi-version }}
+
+      - name: Build MPI
+        if: inputs.mpi && steps.cache-mpi.outputs.cache-hit != 'true'
+        run: sh .ci-workflows/scripts/ci-install-mpi.sh openmpi ${{ inputs.openmpi-version }}
+
+      - name: Set MPI Environment
+        if: inputs.mpi
+        run: |
+          echo "${HOME}/local/openmpi/bin" >> $GITHUB_PATH
+          echo "LD_LIBRARY_PATH=${HOME}/local/openmpi/lib" >> $GITHUB_ENV
+          echo "DYLD_LIBRARY_PATH=${HOME}/local/openmpi/lib" >> $GITHUB_ENV
+
+      - name: Versions
+        run: |
+          ${FC} --version
+          cmake --version
+          if command -v mpirun; then mpirun --version; fi
+
+      - name: Build and Test
+        run: bash .ci-workflows/scripts/ci-build.sh
+
+      - name: Archive log files on failure
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: logfiles-${{ matrix.compiler }}-${{ matrix.os }}
+          path: build/**/*.log
+
+  Intel:
+    if: inputs.intel
+    runs-on: ubuntu-22.04
+    env:
+      FC: ifx
+      CC: icx
+      VER: ${{ inputs.intel-oneapi-version && format('-{0}', inputs.intel-oneapi-version) || '' }}
+      MPIVER: ${{ inputs.intel-mpi-version && format('-{0}', inputs.intel-mpi-version) || '' }}
+    name: Intel Fortran
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: ${{ inputs.submodules }}
+
+      - name: Checkout ci-workflows
+        uses: actions/checkout@v7
+        with:
+          repository: Goddard-Fortran-Ecosystem/ci-workflows
+          ref: ${{ inputs.ci-ref }}
+          path: .ci-workflows
+
+      - name: Setup Intel oneAPI repository
+        run: |
+          wget https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB
+          sudo apt-key add GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB
+          sudo add-apt-repository "deb https://apt.repos.intel.com/oneapi all main"
+          sudo apt-get update
+
+      - name: Install Intel oneAPI compilers
+        timeout-minutes: 5
+        run: sudo apt-get install intel-oneapi-compiler-fortran${VER} intel-oneapi-compiler-dpcpp-cpp${VER}
+
+      - name: Install Intel MPI
+        if: inputs.mpi
+        timeout-minutes: 5
+        run: sudo apt-get install intel-oneapi-mpi${MPIVER} intel-oneapi-mpi-devel${MPIVER}
+
+      - name: Setup Intel oneAPI environment
+        run: |
+          source /opt/intel/oneapi/setvars.sh
+          printenv >> $GITHUB_ENV
+
+      - name: Versions
+        run: |
+          ${FC} --version
+          cmake --version
+
+      - name: Build and Test
+        run: bash .ci-workflows/scripts/ci-build.sh
+
+      - name: Archive log files on failure
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: logfiles-Intel
+          path: build/**/*.log
+
+  # The NVHPC image is ~8GB, so we free space and run it via docker.
+  Nvidia:
+    if: inputs.nvidia
+    runs-on: ubuntu-24.04
+    env:
+      FC: nvfortran
+    name: Nvidia
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          swap-storage: true
+
+      - name: Maximize build space (move Docker storage)
+        uses: easimon/maximize-build-space@v10
+        with:
+          root-reserve-mb: 4096
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          build-mount-path: '/var/lib/docker'
+
+      - name: Reset Docker daemon & prune
+        run: |
+          sudo systemctl restart docker
+          docker system prune -af || true
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: ${{ inputs.submodules }}
+
+      - name: Checkout ci-workflows
+        uses: actions/checkout@v7
+        with:
+          repository: Goddard-Fortran-Ecosystem/ci-workflows
+          ref: ${{ inputs.ci-ref }}
+          path: .ci-workflows
+
+      - name: Pull NVHPC image (retry)
+        env:
+          IMAGE: ${{ inputs.nvhpc-image }}
+          DOCKER_CLIENT_TIMEOUT: 600
+          COMPOSE_HTTP_TIMEOUT: 600
+        run: |
+          for i in 1 2 3 4 5; do
+            docker pull "$IMAGE" && exit 0
+            sleep $((i*20))
+          done
+          exit 1
+
+      - name: Build (inside NVHPC)
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            -e FC -e GFE_DEPS -e CMAKE_OPTIONS -e RUN_TESTS=${{ inputs.nvidia-run-tests }} \
+            "${{ inputs.nvhpc-image }}" \
+            bash -lc '
+              set -euo pipefail
+              apt-get update
+              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+                cmake git python-is-python3 ca-certificates pkg-config make
+              git config --global --add safe.directory "*"
+              bash .ci-workflows/scripts/ci-build.sh
+            '
+
+      - name: Archive log files on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logfiles-Nvidia
+          path: build/**/*.log
+
+  Flang:
+    if: inputs.flang
+    runs-on: ubuntu-latest
+    container: ${{ inputs.flang-image }}
+    env:
+      FC: ${{ inputs.flang-compiler }}
+    name: Flang
+    steps:
+      - name: Install python-is-python3
+        run: |
+          apt-get update
+          apt-get install -y python-is-python3
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: ${{ inputs.submodules }}
+
+      - name: Checkout ci-workflows
+        uses: actions/checkout@v7
+        with:
+          repository: Goddard-Fortran-Ecosystem/ci-workflows
+          ref: ${{ inputs.ci-ref }}
+          path: .ci-workflows
+
+      - name: Set all directories as git safe
+        run: git config --global --add safe.directory '*'
+
+      - name: Versions
+        run: |
+          ${FC} --version
+          cmake --version
+
+      - name: Build and Test
+        run: bash .ci-workflows/scripts/ci-build.sh
+
+      - name: Archive log files on failure
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: logfiles-Flang
+          path: build/**/*.log
