@@ -14,7 +14,7 @@ jobs:
       - uses: dangoslen/changelog-enforcer@v3
         with:
           changeLogPath: ${{ inputs.changelog-path }}
-          skipLabels: 'Skip Changelog'
+          skipLabels: 'Skip Changelog,skip changelog'
           missingUpdateErrorMessage: >
             No update to ${{ inputs.changelog-path }} found! Please add a changelog
             entry to it describing your change. Please note that the
