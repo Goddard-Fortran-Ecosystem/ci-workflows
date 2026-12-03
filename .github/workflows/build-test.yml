@@ -34,17 +34,15 @@ on:
         type: string
         default: '5.0.10'
       gnu-matrix:
-        description: 'JSON list of {os, compiler} for the GNU job'
+        description: 'JSON list of {os, compiler[, toolchain, version]} for the GNU/macOS job (toolchain/version are setup-fortran inputs, used when compiler is not on the runner)'
         type: string
         default: >-
           [{"os":"ubuntu-24.04","compiler":"gfortran-14"},
+           {"os":"ubuntu-24.04","compiler":"gfortran-15"},
            {"os":"ubuntu-24.04","compiler":"gfortran-16"},
-           {"os":"macos-15","compiler":"gfortran-14"},
            {"os":"macos-15","compiler":"gfortran-15"},
-           {"os":"macos-15","compiler":"gfortran-16"},
-           {"os":"macos-26","compiler":"gfortran-14"},
-           {"os":"macos-26","compiler":"gfortran-15"},
-           {"os":"macos-26","compiler":"gfortran-16"}]
+           {"os":"macos-26","compiler":"gfortran-16"},
+           {"os":"macos-26","compiler":"flang","toolchain":"flang","version":"23"}]
       intel:
         type: boolean
         default: true
@@ -96,7 +94,7 @@ jobs:
         include: ${{ fromJSON(inputs.gnu-matrix) }}
     env:
       FC: ${{ matrix.compiler }}
-    name: ${{ matrix.os }} / ${{ matrix.compiler }}
+    name: ${{ matrix.os }} / ${{ matrix.compiler }}${{ matrix.version && format('-{0}', matrix.version) || '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -114,13 +112,15 @@ jobs:
       # Runner images may lag the newest GCC; install it if missing
       - name: Check compiler
         id: check-fc
-        run: command -v ${FC} || echo "version=${FC#gfortran-}" >> $GITHUB_OUTPUT
+        run: |
+          v="${{ matrix.version }}"
+          command -v ${FC} || echo "version=${v:-${FC#gfortran-}}" >> $GITHUB_OUTPUT
 
       - name: Install compiler
         if: steps.check-fc.outputs.version
         uses: fortran-lang/setup-fortran@v1
         with:
-          compiler: gcc
+          compiler: ${{ matrix.toolchain || 'gcc' }}
           version: ${{ steps.check-fc.outputs.version }}
 
       - name: Show compiler
@@ -132,7 +132,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/local/openmpi
-          key: mpi-${{ matrix.os }}-${{ matrix.compiler }}-openmpi-${{ inputs.openmpi-version }}
+          key: mpi-${{ matrix.os }}-${{ matrix.compiler }}${{ matrix.version }}-openmpi-${{ inputs.openmpi-version }}
 
       - name: Build MPI
         if: inputs.mpi && steps.cache-mpi.outputs.cache-hit != 'true'
