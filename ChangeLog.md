@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Retry the compiler install once (after 2 minutes) when setup-fortran fails, e.g. the Ubuntu toolchain PPA returning 503.
 - Build OpenMPI with the runner's C compiler (clang / gcc-14), not gcc 16, which fails on OpenMPI 5.0.10.
 
 ### Added

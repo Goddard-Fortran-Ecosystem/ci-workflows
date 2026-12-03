@@ -118,6 +118,20 @@ jobs:
 
       - name: Install compiler
         if: steps.check-fc.outputs.version
+        id: install-fc
+        continue-on-error: true
+        uses: fortran-lang/setup-fortran@v1
+        with:
+          compiler: ${{ matrix.toolchain || 'gcc' }}
+          version: ${{ steps.check-fc.outputs.version }}
+
+      # The Ubuntu toolchain PPA is sometimes unreachable (503); retry once after a pause
+      - name: Wait before retrying compiler install
+        if: steps.install-fc.outcome == 'failure'
+        run: sleep 120
+
+      - name: Install compiler (retry)
+        if: steps.install-fc.outcome == 'failure'
         uses: fortran-lang/setup-fortran@v1
         with:
           compiler: ${{ matrix.toolchain || 'gcc' }}
