@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Build OpenMPI with the runner's C compiler (clang / gcc-14), not gcc 16, which fails on OpenMPI 5.0.10.
+
 ### Added
 
 - gfortran-16 on ubuntu-24.04, macos-15 and macos-26 in the default GNU matrix (installed via fortran-lang/setup-fortran if the runner lacks it).

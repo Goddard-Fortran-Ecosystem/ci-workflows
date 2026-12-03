@@ -136,6 +136,10 @@ jobs:
 
       - name: Build MPI
         if: inputs.mpi && steps.cache-mpi.outputs.cache-hit != 'true'
+        # OpenMPI 5.0.10's C code fails to build with gcc 16 (always_inline in part_persist.h),
+        # and setup-fortran sets CC=gcc-16, so use the image's C compiler
+        env:
+          CC: ${{ runner.os == 'macOS' && 'clang' || 'gcc-14' }}
         run: sh .ci-workflows/scripts/ci-install-mpi.sh openmpi ${{ inputs.openmpi-version }}
 
       - name: Set MPI Environment
