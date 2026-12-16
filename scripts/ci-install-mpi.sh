@@ -20,6 +20,14 @@ case "${MPI_IMPL}" in
       tar xjf "openmpi-${MPI_VER}.tar.bz2" && rm "openmpi-${MPI_VER}.tar.bz2"
       cd "openmpi-${MPI_VER}"
       ./configure --prefix="${HOME}/local/openmpi" --disable-wrapper-rpath --disable-wrapper-runpath --with-hwloc=internal --with-libevent=internal "$@"
+      if [ "$(uname -s)" = "Darwin" ]; then
+         case "${FC:-}" in
+            *flang*)
+               # flang-23 rejects Darwin ld flags (-framework, -compatibility_version); link Fortran dylibs via clang
+               sed -i.bak '/### BEGIN LIBTOOL TAG CONFIG: FC/,/### END LIBTOOL TAG CONFIG: FC/ s/^CC="[^"]*"/CC="clang"/' libtool
+               ;;
+         esac
+      fi
       make -j 4
       make install-strip
       cd .. && rm -r "openmpi-${MPI_VER}"
