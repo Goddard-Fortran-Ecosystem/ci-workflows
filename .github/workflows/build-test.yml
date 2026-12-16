@@ -63,16 +63,16 @@ on:
       nvidia-run-tests:
         type: boolean
         default: false
-      nvhpc-image:
+      nvidia-version:
         type: string
-        default: 'nvcr.io/nvidia/nvhpc:26.3-devel-cuda13.1-ubuntu24.04'
+        default: '26.11ng'
       lfortran:
         type: boolean
         # Flip to true once all GFE repos have LFortran support on main
         default: false
       lfortran-version:
         type: string
-        default: '0.70.1'
+        default: '0.71.0'
 
 env:
   GFE_DEPS: ${{ inputs.gfe-deps }}
@@ -122,7 +122,7 @@ jobs:
         if: steps.check-fc.outputs.version
         id: install-fc
         continue-on-error: true
-        uses: fortran-lang/setup-fortran@v2.0.0-beta.18
+        uses: fortran-lang/setup-fortran@v2.0.0-beta.19
         with:
           compiler: ${{ matrix.toolchain || 'gfortran' }}
           version: ${{ steps.check-fc.outputs.version }}
@@ -134,7 +134,7 @@ jobs:
 
       - name: Install compiler (retry)
         if: steps.install-fc.outcome == 'failure'
-        uses: fortran-lang/setup-fortran@v2.0.0-beta.18
+        uses: fortran-lang/setup-fortran@v2.0.0-beta.19
         with:
           compiler: ${{ matrix.toolchain || 'gfortran' }}
           version: ${{ steps.check-fc.outputs.version }}
@@ -240,39 +240,16 @@ jobs:
           name: logfiles-Intel
           path: build/**/*.log
 
-  # The NVHPC image is ~8GB, so we free space and run it via docker.
   Nvidia:
     if: inputs.nvidia
     runs-on: ubuntu-24.04
     env:
       FC: nvfortran
+      CMAKE_OPTIONS: "-DSKIP_ROBUST=ON ${{ inputs.cmake-options }}"
+      GFE_DEPS_CMAKE_OPTIONS: "-DSKIP_ROBUST=ON"
+      RUN_TESTS: ${{ inputs.nvidia-run-tests }}
     name: Nvidia
     steps:
-      - name: Free disk space
-        uses: jlumbroso/free-disk-space@v1.3.1
-        with:
-          tool-cache: true
-          android: true
-          dotnet: true
-          haskell: true
-          large-packages: true
-          swap-storage: true
-
-      - name: Maximize build space (move Docker storage)
-        uses: easimon/maximize-build-space@v10
-        with:
-          root-reserve-mb: 4096
-          remove-dotnet: 'true'
-          remove-android: 'true'
-          remove-haskell: 'true'
-          remove-codeql: 'true'
-          build-mount-path: '/var/lib/docker'
-
-      - name: Reset Docker daemon & prune
-        run: |
-          sudo systemctl restart docker
-          docker system prune -af || true
-
       - name: Checkout
         uses: actions/checkout@v7
         with:
@@ -286,33 +263,41 @@ jobs:
           ref: ${{ inputs.ci-ref }}
           path: .ci-workflows
 
-      - name: Pull NVHPC image (retry)
-        env:
-          IMAGE: ${{ inputs.nvhpc-image }}
-          DOCKER_CLIENT_TIMEOUT: 600
-          COMPOSE_HTTP_TIMEOUT: 600
-        run: |
-          for i in 1 2 3 4 5; do
-            docker pull "$IMAGE" && exit 0
-            sleep $((i*20))
-          done
-          exit 1
+      - name: Install nvfortran-ng
+        uses: fortran-lang/setup-fortran@v2.0.0-beta.19
+        with:
+          compiler: nvfortran-ng
+          version: ${{ inputs.nvidia-version }}
+          cleanup-disk: true
 
-      - name: Build (inside NVHPC)
+      - name: Cache MPI
+        if: inputs.mpi
+        id: cache-mpi
+        uses: actions/cache@v6
+        with:
+          path: ~/local/openmpi
+          key: mpi-ubuntu-24.04-nvfortran-${{ inputs.nvidia-version }}-openmpi-${{ inputs.openmpi-version }}
+
+      - name: Build MPI
+        if: inputs.mpi && steps.cache-mpi.outputs.cache-hit != 'true'
+        env:
+          CC: gcc-14
+        run: sh .ci-workflows/scripts/ci-install-mpi.sh openmpi ${{ inputs.openmpi-version }}
+
+      - name: Set MPI Environment
+        if: inputs.mpi
         run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
-            -e FC -e GFE_DEPS -e TWO_PASS -e RUN_TESTS=${{ inputs.nvidia-run-tests }} \
-            -e CMAKE_OPTIONS="${CMAKE_OPTIONS} -DSKIP_ROBUST=ON" \
-            -e GFE_DEPS_CMAKE_OPTIONS="-DSKIP_ROBUST=ON" \
-            "${{ inputs.nvhpc-image }}" \
-            bash -lc '
-              set -euo pipefail
-              apt-get update
-              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-                cmake git python-is-python3 ca-certificates pkg-config make
-              git config --global --add safe.directory "*"
-              bash .ci-workflows/scripts/ci-build.sh
-            '
+          echo "${HOME}/local/openmpi/bin" >> $GITHUB_PATH
+          echo "LD_LIBRARY_PATH=${HOME}/local/openmpi/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> $GITHUB_ENV
+
+      - name: Versions
+        run: |
+          ${FC} --version
+          cmake --version
+          if command -v mpirun; then mpirun --version; fi
+
+      - name: Build and Test
+        run: bash .ci-workflows/scripts/ci-build.sh
 
       - name: Archive log files on failure
         if: failure()
@@ -348,7 +333,7 @@ jobs:
           path: .ci-workflows
 
       - name: Install LFortran
-        uses: fortran-lang/setup-fortran@v2.0.0-beta.18
+        uses: fortran-lang/setup-fortran@v2.0.0-beta.19
         with:
           compiler: lfortran
           version: ${{ inputs.lfortran-version }}
