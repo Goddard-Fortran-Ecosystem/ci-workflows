@@ -77,9 +77,9 @@ jobs:
         run: choco install gnuwin32-m4 -y
 
       - name: Set up Fortran (MinGW gfortran)
-        uses: fortran-lang/setup-fortran@v1
+        uses: fortran-lang/setup-fortran@v2.0.0-beta.18
         with:
-          compiler: gcc
+          compiler: gfortran
           version: ${{ inputs.gnu-version }}
 
       - name: Versions
@@ -131,13 +131,10 @@ jobs:
         run: choco install gnuwin32-m4 -y
 
       - name: Set up Intel Fortran (ifx)
-        uses: fortran-lang/setup-fortran@v1
+        uses: fortran-lang/setup-fortran@v2.0.0-beta.18
         with:
-          compiler: intel
+          compiler: ifx
           version: ${{ inputs.intel-version }}
-
-      - name: Set up MSVC toolchain
-        uses: ilammy/msvc-dev-cmd@v1
 
       - name: Versions
         run: |
