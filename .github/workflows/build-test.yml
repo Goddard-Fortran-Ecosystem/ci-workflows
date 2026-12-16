@@ -76,7 +76,8 @@ on:
         default: 'flang-23'
       lfortran:
         type: boolean
-        default: true
+        # Flip to true once all GFE repos have LFortran support on main
+        default: false
       lfortran-version:
         type: string
         default: '0.70.1'
