@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Replace the Linux `Flang` Docker container job (`gmao/llvm-flang-openmpi:23`) with `ubuntu-24.04` `flang` 23 via `fortran-lang/setup-fortran@v2` in the main matrix (building and caching OpenMPI like `macos-26 / flang`).
 - Upgrade `fortran-lang/setup-fortran` from `v1` to `v2.0.0-beta.18` (using canonical compiler names `gfortran`/`ifx`, `flang` version `latest` on `macos-26`, and dropping the redundant `msvc-dev-cmd` step on Windows Intel).
 
 ### Added
