@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Upgrade `fortran-lang/setup-fortran` from `v1` to `v2.0.0-beta.18` (using canonical compiler names `gfortran`/`ifx`, `flang` version `latest` on `macos-26`, and dropping the redundant `msvc-dev-cmd` step on Windows Intel).
+
+### Added
+
+- Add `LFortran` job to `build-test.yml` (`ubuntu-24.04` and `macos-26`, `lfortran` 0.70.1, `-DSKIP_OPENMP=ON`, opt-in via `lfortran: true` until all GFE repos support LFortran on `main`) and static MPICH support (`5.0.2`) in `scripts/ci-install-mpi.sh`.
+
 ### Fixed
 
 - Retry the compiler install once (after 2 minutes) when setup-fortran fails, e.g. the Ubuntu toolchain PPA returning 503.

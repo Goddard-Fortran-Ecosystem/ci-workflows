@@ -27,12 +27,15 @@ on:
         type: boolean
         default: false
       mpi:
-        description: 'Provide MPI (OpenMPI for GNU, Intel MPI for Intel)'
+        description: 'Provide MPI (OpenMPI for GNU, Intel MPI for Intel, MPICH for LFortran)'
         type: boolean
         default: false
       openmpi-version:
         type: string
         default: '5.0.10'
+      mpich-version:
+        type: string
+        default: '5.0.2'
       gnu-matrix:
         description: 'JSON list of {os, compiler[, toolchain, version]} for the GNU/macOS job (toolchain/version are setup-fortran inputs, used when compiler is not on the runner)'
         type: string
@@ -42,7 +45,7 @@ on:
            {"os":"ubuntu-24.04","compiler":"gfortran-16"},
            {"os":"macos-15","compiler":"gfortran-15"},
            {"os":"macos-26","compiler":"gfortran-16"},
-           {"os":"macos-26","compiler":"flang","toolchain":"flang","version":"23"}]
+           {"os":"macos-26","compiler":"flang","toolchain":"flang","version":"latest"}]
       intel:
         type: boolean
         default: true
@@ -71,6 +74,13 @@ on:
       flang-compiler:
         type: string
         default: 'flang-23'
+      lfortran:
+        type: boolean
+        # Flip to true once all GFE repos have LFortran support on main
+        default: false
+      lfortran-version:
+        type: string
+        default: '0.70.1'
 
 env:
   GFE_DEPS: ${{ inputs.gfe-deps }}
@@ -120,9 +130,9 @@ jobs:
         if: steps.check-fc.outputs.version
         id: install-fc
         continue-on-error: true
-        uses: fortran-lang/setup-fortran@v1
+        uses: fortran-lang/setup-fortran@v2.0.0-beta.18
         with:
-          compiler: ${{ matrix.toolchain || 'gcc' }}
+          compiler: ${{ matrix.toolchain || 'gfortran' }}
           version: ${{ steps.check-fc.outputs.version }}
 
       # The Ubuntu toolchain PPA is sometimes unreachable (503); retry once after a pause
@@ -132,9 +142,9 @@ jobs:
 
       - name: Install compiler (retry)
         if: steps.install-fc.outcome == 'failure'
-        uses: fortran-lang/setup-fortran@v1
+        uses: fortran-lang/setup-fortran@v2.0.0-beta.18
         with:
-          compiler: ${{ matrix.toolchain || 'gcc' }}
+          compiler: ${{ matrix.toolchain || 'gfortran' }}
           version: ${{ steps.check-fc.outputs.version }}
 
       - name: Show compiler
@@ -361,4 +371,92 @@ jobs:
         if: failure()
         with:
           name: logfiles-Flang
+          path: build/**/*.log
+
+  LFortran:
+    if: inputs.lfortran
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-26]
+    env:
+      # CMake's FindOpenMP does not probe LFortran's --openmp flag yet
+      CMAKE_OPTIONS: "-DSKIP_OPENMP=ON ${{ inputs.cmake-options }}"
+      GFE_DEPS_CMAKE_OPTIONS: "-DSKIP_OPENMP=ON"
+    name: ${{ matrix.os }} / lfortran-${{ inputs.lfortran-version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: ${{ inputs.submodules }}
+
+      - name: Checkout ci-workflows
+        uses: actions/checkout@v7
+        with:
+          repository: Goddard-Fortran-Ecosystem/ci-workflows
+          ref: ${{ inputs.ci-ref }}
+          path: .ci-workflows
+
+      - name: Install LFortran
+        uses: fortran-lang/setup-fortran@v2.0.0-beta.18
+        with:
+          compiler: lfortran
+          version: ${{ inputs.lfortran-version }}
+
+      # lfortran -g invokes llvm-dwarfdump at link time; macOS SDK .tbd files also need clang linker
+      - name: Configure LFortran environment
+        run: |
+          if [ "${RUNNER_OS}" = "macOS" ]; then
+            echo "LFORTRAN_LINKER=clang" >> $GITHUB_ENV
+            if ! command -v llvm-dwarfdump >/dev/null 2>&1; then
+              mkdir -p "${HOME}/.local/bin"
+              ln -sf /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/llvm-dwarfdump "${HOME}/.local/bin/llvm-dwarfdump"
+              echo "${HOME}/.local/bin" >> $GITHUB_PATH
+            fi
+          elif ! command -v llvm-dwarfdump >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends llvm
+          fi
+
+      - name: Cache MPI
+        if: inputs.mpi
+        id: cache-mpi
+        uses: actions/cache@v6
+        with:
+          path: ~/local/mpich
+          key: mpi-${{ matrix.os }}-lfortran-${{ inputs.lfortran-version }}-mpich-${{ inputs.mpich-version }}-static
+
+      # --disable-shared: Linux libtool does not recognize lfortran and omits -Wl, when linking libmpifort.so
+      - name: Build MPI
+        if: inputs.mpi && steps.cache-mpi.outputs.cache-hit != 'true'
+        env:
+          FFLAGS: "--cpp-infer --separate-compilation --implicit-typing --implicit-interface --implicit-argument-casting"
+          FCFLAGS: "--cpp-infer --separate-compilation --implicit-typing --implicit-interface --implicit-argument-casting"
+          MPICH_MPIFORT_FCFLAGS: "--cpp-infer"
+          MPICH_MPIF77_FFLAGS: "--cpp-infer"
+        run: sh .ci-workflows/scripts/ci-install-mpi.sh mpich ${{ inputs.mpich-version }} --with-device=ch3:nemesis --without-hwloc --disable-shared --enable-static
+
+      - name: Set MPI Environment
+        if: inputs.mpi
+        run: |
+          echo "${HOME}/local/mpich/bin" >> $GITHUB_PATH
+          echo "LD_LIBRARY_PATH=${HOME}/local/mpich/lib" >> $GITHUB_ENV
+          echo "DYLD_LIBRARY_PATH=${HOME}/local/mpich/lib" >> $GITHUB_ENV
+
+      - name: Versions
+        run: |
+          ${FC} --version
+          cmake --version
+          if command -v mpirun; then mpirun --version; fi
+
+      - name: Build and Test
+        run: bash .ci-workflows/scripts/ci-build.sh
+
+      - name: Archive log files on failure
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: logfiles-lfortran-${{ matrix.os }}
           path: build/**/*.log
