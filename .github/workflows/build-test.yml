@@ -425,8 +425,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/local/mpich
-          key: mpi-${{ matrix.os }}-lfortran-${{ inputs.lfortran-version }}-mpich-${{ inputs.mpich-version }}
+          key: mpi-${{ matrix.os }}-lfortran-${{ inputs.lfortran-version }}-mpich-${{ inputs.mpich-version }}-static
 
+      # --disable-shared: Linux libtool does not recognize lfortran and omits -Wl, when linking libmpifort.so
       - name: Build MPI
         if: inputs.mpi && steps.cache-mpi.outputs.cache-hit != 'true'
         env:
@@ -434,7 +435,7 @@ jobs:
           FCFLAGS: "--cpp-infer --separate-compilation --implicit-typing --implicit-interface --implicit-argument-casting"
           MPICH_MPIFORT_FCFLAGS: "--cpp-infer"
           MPICH_MPIF77_FFLAGS: "--cpp-infer"
-        run: sh .ci-workflows/scripts/ci-install-mpi.sh mpich ${{ inputs.mpich-version }} --with-device=ch3:nemesis --without-hwloc
+        run: sh .ci-workflows/scripts/ci-install-mpi.sh mpich ${{ inputs.mpich-version }} --with-device=ch3:nemesis --without-hwloc --disable-shared --enable-static
 
       - name: Set MPI Environment
         if: inputs.mpi
