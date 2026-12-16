@@ -43,6 +43,7 @@ on:
           [{"os":"ubuntu-24.04","compiler":"gfortran-14"},
            {"os":"ubuntu-24.04","compiler":"gfortran-15"},
            {"os":"ubuntu-24.04","compiler":"gfortran-16"},
+           {"os":"ubuntu-24.04","compiler":"flang","toolchain":"flang","version":"23"},
            {"os":"macos-15","compiler":"gfortran-15"},
            {"os":"macos-26","compiler":"gfortran-16"},
            {"os":"macos-26","compiler":"flang","toolchain":"flang","version":"latest"}]
@@ -65,15 +66,6 @@ on:
       nvhpc-image:
         type: string
         default: 'nvcr.io/nvidia/nvhpc:26.3-devel-cuda13.1-ubuntu24.04'
-      flang:
-        type: boolean
-        default: true
-      flang-image:
-        type: string
-        default: 'gmao/llvm-flang-openmpi:23'
-      flang-compiler:
-        type: string
-        default: 'flang-23'
       lfortran:
         type: boolean
         # Flip to true once all GFE repos have LFortran support on main
@@ -161,17 +153,17 @@ jobs:
       - name: Build MPI
         if: inputs.mpi && steps.cache-mpi.outputs.cache-hit != 'true'
         # OpenMPI 5.0.10's C code fails to build with gcc 16 (always_inline in part_persist.h),
-        # and setup-fortran sets CC=gcc-16, so use the image's C compiler
+        # and setup-fortran sets CC=gcc-16, so use the image's C compiler (or clang for flang)
         env:
-          CC: ${{ runner.os == 'macOS' && 'clang' || 'gcc-14' }}
+          CC: ${{ (runner.os == 'macOS' || matrix.toolchain == 'flang') && 'clang' || 'gcc-14' }}
         run: sh .ci-workflows/scripts/ci-install-mpi.sh openmpi ${{ inputs.openmpi-version }}
 
       - name: Set MPI Environment
         if: inputs.mpi
         run: |
           echo "${HOME}/local/openmpi/bin" >> $GITHUB_PATH
-          echo "LD_LIBRARY_PATH=${HOME}/local/openmpi/lib" >> $GITHUB_ENV
-          echo "DYLD_LIBRARY_PATH=${HOME}/local/openmpi/lib" >> $GITHUB_ENV
+          echo "LD_LIBRARY_PATH=${HOME}/local/openmpi/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> $GITHUB_ENV
+          echo "DYLD_LIBRARY_PATH=${HOME}/local/openmpi/lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}" >> $GITHUB_ENV
 
       - name: Versions
         run: |
@@ -327,50 +319,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: logfiles-Nvidia
-          path: build/**/*.log
-
-  Flang:
-    if: inputs.flang
-    runs-on: ubuntu-latest
-    container: ${{ inputs.flang-image }}
-    env:
-      FC: ${{ inputs.flang-compiler }}
-    name: Flang
-    steps:
-      - name: Install python-is-python3
-        run: |
-          apt-get update
-          apt-get install -y python-is-python3
-
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 1
-          submodules: ${{ inputs.submodules }}
-
-      - name: Checkout ci-workflows
-        uses: actions/checkout@v7
-        with:
-          repository: Goddard-Fortran-Ecosystem/ci-workflows
-          ref: ${{ inputs.ci-ref }}
-          path: .ci-workflows
-
-      - name: Set all directories as git safe
-        run: git config --global --add safe.directory '*'
-
-      - name: Versions
-        run: |
-          ${FC} --version
-          cmake --version
-
-      - name: Build and Test
-        run: bash .ci-workflows/scripts/ci-build.sh
-
-      - name: Archive log files on failure
-        uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: logfiles-Flang
           path: build/**/*.log
 
   LFortran:
