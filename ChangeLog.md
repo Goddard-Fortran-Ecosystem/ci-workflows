@@ -9,7 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Upgrade `fortran-lang/setup-fortran` to `v2.0.0-beta.19` (updating default `lfortran-version` to `0.71.0`).
+- Upgrade `fortran-lang/setup-fortran` to `v2.0.0-beta.19` (updating default `lfortran-version` to `0.70.1`).
+  - NOTE: `lfortran` 0.71.0 has a bug with GFE: https://github.com/lfortran/lfortran/issues/20912
 - Replace the Docker-based `Nvidia` job (`nvhpc-image`) with native `ubuntu-24.04` `nvfortran-ng` (`26.11ng`) via `fortran-lang/setup-fortran@v2.0.0-beta.19` (building and caching OpenMPI when `mpi: true`).
 - Replace the Linux `Flang` Docker container job (`gmao/llvm-flang-openmpi:23`) with `ubuntu-24.04` `flang` 23 via `fortran-lang/setup-fortran@v2` in the main matrix (building and caching OpenMPI like `macos-26 / flang`).
 - Upgrade `fortran-lang/setup-fortran` from `v1` to `v2.0.0-beta.18` (using canonical compiler names `gfortran`/`ifx`, `flang` version `latest` on `macos-26`, and dropping the redundant `msvc-dev-cmd` step on Windows Intel).

@@ -72,7 +72,8 @@ on:
         default: false
       lfortran-version:
         type: string
-        default: '0.71.0'
+        # 0.71.0 has a bug, see https://github.com/lfortran/lfortran/issues/20912
+        default: '0.70.1'
 
 env:
   GFE_DEPS: ${{ inputs.gfe-deps }}
