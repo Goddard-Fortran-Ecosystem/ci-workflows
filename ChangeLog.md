@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Add `LFortran` job to `build-test.yml` (`ubuntu-24.04` and `macos-26`, `lfortran` 0.70.1, `-DSKIP_OPENMP=ON`, opt-in via `lfortran: true` until all GFE repos support LFortran on `main`) and static MPICH support (`5.0.2`) in `scripts/ci-install-mpi.sh`.
+- Add `LFortran` job to `build-test.yml` (`ubuntu-24.04` and `macos-26`, `lfortran` 0.70.1, `-DSKIP_OPENMP=ON`, enabled by default via `lfortran: true`) and static MPICH support (`5.0.2`) in `scripts/ci-install-mpi.sh`.
 
 ### Fixed
 

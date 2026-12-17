@@ -68,8 +68,7 @@ on:
         default: '26.11ng'
       lfortran:
         type: boolean
-        # Flip to true once all GFE repos have LFortran support on main
-        default: false
+        default: true
       lfortran-version:
         type: string
         # 0.71.0 has a bug, see https://github.com/lfortran/lfortran/issues/20912
