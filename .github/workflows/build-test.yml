@@ -96,7 +96,7 @@ jobs:
         include: ${{ fromJSON(inputs.gnu-matrix) }}
     env:
       FC: ${{ matrix.compiler }}
-    name: ${{ matrix.os }} / ${{ matrix.compiler }}${{ matrix.version && format('-{0}', matrix.version) || '' }}
+    name: ${{ matrix.os }} - ${{ matrix.compiler }}${{ matrix.version && format('-{0}', matrix.version) || '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -317,7 +317,7 @@ jobs:
       # CMake's FindOpenMP does not probe LFortran's --openmp flag yet
       CMAKE_OPTIONS: "-DSKIP_OPENMP=ON ${{ inputs.cmake-options }}"
       GFE_DEPS_CMAKE_OPTIONS: "-DSKIP_OPENMP=ON"
-    name: ${{ matrix.os }} / lfortran-${{ inputs.lfortran-version }}
+    name: ${{ matrix.os }} - lfortran-${{ inputs.lfortran-version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
