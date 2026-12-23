@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Upgrade `fortran-lang/setup-fortran` to `v2.0.0-beta.20` and bump default Intel oneAPI to `2026.3` (Intel MPI `2021.20` on Linux, `ifx` `2026.3.0` on Windows).
 - Use ` - ` instead of ` / ` in `GNU` and `LFortran` matrix job names in `build-test.yml` so the GitHub Actions reusable-workflow sidebar shows the OS alongside the compiler.
 - Upgrade `fortran-lang/setup-fortran` to `v2.0.0-beta.19` (updating default `lfortran-version` to `0.70.1`).
   - NOTE: `lfortran` 0.71.0 has a bug with GFE: https://github.com/lfortran/lfortran/issues/20912
